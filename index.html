@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Supabase Photo Gallery</title>
+    
+    <!-- Supabase JS CDN -->
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <!-- Phosphor Icons for modern icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+
+    <style>
+      :root {
+        --primary: #4f46e5;
+        --primary-hover: #4338ca;
+        --bg: #f3f4f6;
+        --card-bg: #ffffff;
+        --text-main: #1f2937;
+        --text-sub: #6b7280;
+        --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+      }
+
+      body {
+        font-family: 'Inter', sans-serif;
+        background: var(--bg);
+        color: var(--text-main);
+        margin: 0;
+        padding: 40px 20px;
+        min-height: 100vh;
+      }
+
+      .container {
+        max-width: 1000px;
+        margin: 0 auto;
+      }
+
+      /* Header Styling */
+      header {
+        text-align: center;
+        margin-bottom: 40px;
+      }
+
+      h1 {
+        font-size: 2.5rem;
+        font-weight: 700;
+        margin-bottom: 10px;
+        color: var(--text-main);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+      }
+
+      p.subtitle {
+        color: var(--text-sub);
+        margin-top: 0;
+      }
+
+      /* Upload Area Styling */
+      .upload-section {
+        background: var(--card-bg);
+        padding: 24px;
+        border-radius: 16px;
+        box-shadow: var(--shadow);
+        margin-bottom: 40px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 16px;
+        border: 1px solid #e5e7eb;
+      }
+
+      .input-group {
+        display: flex;
+        gap: 12px;
+        width: 100%;
+        max-width: 600px;
+        align-items: center;
+      }
+
+      /* Custom File Input Styling */
+      input[type="file"] {
+        flex: 1;
+        padding: 10px;
+        background: #f9fafb;
+        border: 1px solid #d1d5db;
+        border-radius: 8px;
+        color: var(--text-sub);
+        cursor: pointer;
+      }
+
+      button#uploadBtn {
+        padding: 12px 24px;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+        background: var(--primary);
+        color: white;
+        font-weight: 600;
+        font-size: 1rem;
+        transition: all 0.2s ease;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      button#uploadBtn:hover {
+        background: var(--primary-hover);
+        transform: translateY(-1px);
+      }
+
+      button#uploadBtn:disabled {
+        opacity: 0.7;
+        cursor: not-allowed;
+        transform: none;
+      }
+
+      /* Grid Styling */
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+        gap: 24px;
+      }
+
+      .card {
+        background: var(--card-bg);
+        border-radius: 12px;
+        padding: 12px;
+        box-shadow: var(--shadow);
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        overflow: hidden;
+      }
+
+      .card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+      }
+
+      .image-container {
+        width: 100%;
+        height: 200px;
+        border-radius: 8px;
+        overflow: hidden;
+        background: #f3f4f6;
+        position: relative;
+      }
+
+      .card img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: transform 0.3s ease;
+      }
+
+      .card:hover img {
+        transform: scale(1.05);
+      }
+
+      .card-actions {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0 4px;
+      }
+
+      .file-name {
+        font-size: 0.85rem;
+        color: var(--text-sub);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 140px;
+      }
+
+      .download-btn {
+        text-decoration: none;
+        font-size: 0.9rem;
+        color: var(--primary);
+        background: #eef2ff;
+        padding: 8px 12px;
+        border-radius: 6px;
+        font-weight: 500;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        border: none;
+        cursor: pointer;
+        transition: background 0.2s;
+      }
+
+      .download-btn:hover {
+        background: #e0e7ff;
+      }
+
+      /* Status Messages */
+      .status {
+        font-size: 0.95rem;
+        margin-top: 10px;
+        min-height: 24px;
+        font-weight: 500;
+      }
+      .status.success { color: #059669; }
+      .status.error { color: #dc2626; }
+      
+      /* Spinner */
+      .loader {
+        border: 3px solid #f3f3f3;
+        border-top: 3px solid var(--primary);
+        border-radius: 50%;
+        width: 20px;
+        height: 20px;
+        animation: spin 1s linear infinite;
+        display: none;
+      }
+
+      @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <h1><i class="ph ph-camera"></i> PhotoShare</h1>
+        <p class="subtitle">Securely store and share your memories.</p>
+      </header>
+
+      <div class="upload-section">
+        <div class="input-group">
+          <input type="file" id="fileInput" accept="image/*" />
+          <button id="uploadBtn">
+            <span id="btnText">Upload</span>
+            <div class="loader" id="loader"></div>
+          </button>
+        </div>
+        <div class="status" id="status"></div>
+      </div>
+
+      <div class="grid" id="photoGrid"></div>
+    </div>
+
+    <script>
+      /***********************
+       * 1. CONFIGURATION
+       ***********************/
+      const SUPABASE_URL = "https://kmmbevjobktpfdkfzuej.supabase.co";
+      const SUPABASE_ANON_KEY =
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImttbWJldmpvYmt0cGZka2Z6dWVqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjU5NjY4NjksImV4cCI6MjA4MTU0Mjg2OX0.Gt5MIt8sTrNkMRYUlkQHrZDD4a7qvXONeL3LSphfcIU";
+      const BUCKET_NAME = "images";
+
+      /***********************
+       * 2. INIT SUPABASE
+       ***********************/
+      const supabaseClient = supabase.createClient(
+        SUPABASE_URL,
+        SUPABASE_ANON_KEY
+      );
+
+      const fileInput = document.getElementById("fileInput");
+      const uploadBtn = document.getElementById("uploadBtn");
+      const btnText = document.getElementById("btnText");
+      const loader = document.getElementById("loader");
+      const statusEl = document.getElementById("status");
+      const photoGrid = document.getElementById("photoGrid");
+
+      /***********************
+       * 3. UPLOAD IMAGE
+       ***********************/
+      uploadBtn.addEventListener("click", async () => {
+        const file = fileInput.files[0];
+        if (!file) {
+          showStatus("Please select an image first.", "error");
+          return;
+        }
+
+        // UI Loading State
+        setLoading(true);
+
+        const fileExt = file.name.split(".").pop();
+        const fileName = `${Date.now()}-${Math.random()
+          .toString(36)
+          .slice(2)}.${fileExt}`;
+
+        const { error } = await supabaseClient.storage
+          .from(BUCKET_NAME)
+          .upload(fileName, file, { cacheControl: "3600", upsert: false });
+
+        if (error) {
+          showStatus("Upload failed: " + error.message, "error");
+        } else {
+          showStatus("Upload successful!", "success");
+          fileInput.value = "";
+          loadPhotos();
+        }
+
+        setLoading(false);
+      });
+
+      /***********************
+       * 4. LOAD PHOTOS
+       ***********************/
+      async function loadPhotos() {
+        photoGrid.innerHTML = "";
+
+        const { data, error } = await supabaseClient.storage
+          .from(BUCKET_NAME)
+          .list("", {
+            limit: 100,
+            sortBy: { column: "created_at", order: "desc" },
+          });
+
+        if (error) {
+          showStatus("Failed to load photos.", "error");
+          return;
+        }
+
+        data.forEach((file) => {
+          // Get public URL
+          const { data: publicData } = supabaseClient.storage
+            .from(BUCKET_NAME)
+            .getPublicUrl(file.name);
+            
+          const imageUrl = publicData.publicUrl;
+
+          // Create Elements
+          const card = document.createElement("div");
+          card.className = "card";
+
+          // Image Container
+          const imgContainer = document.createElement("div");
+          imgContainer.className = "image-container";
+          
+          const img = document.createElement("img");
+          img.src = imageUrl;
+          img.alt = file.name;
+          img.loading = "lazy";
+          
+          imgContainer.appendChild(img);
+
+          // Card Actions (Name + Download)
+          const actions = document.createElement("div");
+          actions.className = "card-actions";
+
+          const fileNameSpan = document.createElement("span");
+          fileNameSpan.className = "file-name";
+          fileNameSpan.textContent = file.name;
+
+          // DOWNLOAD BUTTON LOGIC
+          const downloadBtn = document.createElement("button");
+          downloadBtn.className = "download-btn";
+          downloadBtn.innerHTML = '<i class="ph ph-download-simple"></i> Save';
+          
+          // Force download via Blob fetch
+          downloadBtn.onclick = async () => {
+            try {
+                const originalText = downloadBtn.innerHTML;
+                downloadBtn.innerHTML = '<i class="ph ph-spinner"></i>';
+                
+                const response = await fetch(imageUrl);
+                const blob = await response.blob();
+                const blobUrl = window.URL.createObjectURL(blob);
+                
+                const link = document.createElement('a');
+                link.href = blobUrl;
+                link.download = file.name; // This forces the file name
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                
+                // Cleanup
+                window.URL.revokeObjectURL(blobUrl);
+                downloadBtn.innerHTML = originalText;
+            } catch (err) {
+                console.error('Download failed', err);
+                alert("Download failed. Opening in new tab instead.");
+                window.open(imageUrl, '_blank');
+            }
+          };
+
+          actions.appendChild(fileNameSpan);
+          actions.appendChild(downloadBtn);
+
+          card.appendChild(imgContainer);
+          card.appendChild(actions);
+          photoGrid.appendChild(card);
+        });
+      }
+
+      /***********************
+       * HELPER UI FUNCTIONS
+       ***********************/
+      function showStatus(msg, type) {
+        statusEl.textContent = msg;
+        statusEl.className = `status ${type}`;
+        setTimeout(() => {
+            statusEl.textContent = "";
+            statusEl.className = "status";
+        }, 5000);
+      }
+
+      function setLoading(isLoading) {
+        uploadBtn.disabled = isLoading;
+        if(isLoading) {
+            btnText.style.display = "none";
+            loader.style.display = "block";
+        } else {
+            btnText.style.display = "block";
+            loader.style.display = "none";
+        }
+      }
+
+      /***********************
+       * 5. INITIAL LOAD
+       ***********************/
+      loadPhotos();
+    </script>
+  </body>
+</html>
